@@ -1,0 +1,6 @@
+[project]
+name = "gpstools"
+version = "0.1.0"
+description = "A desktop application for GPS tools."
+requires-python = ">=3.10"
+dependencies = []
