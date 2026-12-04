@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0] - 2026-12-04
+
+### Added
+- Add Google Maps and OpenStreetMap actions for opened GPX files.
+- Show every GPX point on an OpenStreetMap-backed map, preserving separate track segments.
+- Open a Google Maps route using up to 11 representative points.
+
+### Changed
+- None.
+
+### Fixed
+- None.
+
+### Removed
+- None.
+
+### Technical
+- OpenStreetMap map pages are served locally and use the browser to fetch map tiles.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

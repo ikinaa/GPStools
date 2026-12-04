@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 from xml.etree.ElementTree import ParseError
 
 from gpstools.gpx import Coordinate, GpxDocument, GpxFormatError, load_gpx
+from gpstools.maps import open_google_maps, open_openstreetmap
 
 
 class MainWindow:
@@ -29,8 +30,20 @@ class MainWindow:
         self.open_button = ttk.Button(toolbar, text="Open GPX…", command=self.open_gpx)
         self.open_button.pack(side=tk.LEFT)
 
+        self.google_button = ttk.Button(
+            toolbar, text="Google Maps", command=self.map_in_google, state=tk.DISABLED
+        )
+        self.google_button.pack(side=tk.LEFT, padx=(8, 0))
+
+        self.osm_button = ttk.Button(
+            toolbar, text="OpenStreetMap", command=self.map_in_openstreetmap, state=tk.DISABLED
+        )
+        self.osm_button.pack(side=tk.LEFT, padx=(8, 0))
+
         self.status = tk.StringVar(value="Open a GPX file to view its contents.")
-        ttk.Label(toolbar, textvariable=self.status).pack(side=tk.LEFT, padx=(12, 0))
+        ttk.Label(toolbar, textvariable=self.status).pack(
+            side=tk.LEFT, padx=(12, 0), fill=tk.X, expand=True
+        )
 
         list_frame = ttk.Frame(self.main_frame)
         list_frame.pack(fill=tk.BOTH, expand=True)
@@ -74,12 +87,13 @@ class MainWindow:
             "distance": 145,
             "speed": 120,
         }
+        numeric_columns = {"number", "latitude", "longitude", "elevation", "distance", "speed"}
         for column in columns:
             self.coordinate_list.heading(column, text=headings[column])
             self.coordinate_list.column(
                 column,
                 width=widths[column],
-                anchor=tk.E if column in {"number", "latitude", "longitude", "elevation", "distance", "speed"} else tk.W,
+                anchor=tk.E if column in numeric_columns else tk.W,
                 stretch=column == "segment",
             )
 
@@ -128,6 +142,9 @@ class MainWindow:
 
         self.document = document
         self.current_path = Path(path)
+        map_state = tk.NORMAL if document.coordinates else tk.DISABLED
+        self.google_button.configure(state=map_state)
+        self.osm_button.configure(state=map_state)
         self.coordinates_by_row.clear()
         self.coordinate_list.delete(*self.coordinate_list.get_children())
 
@@ -161,6 +178,38 @@ class MainWindow:
             self.coordinate_list.selection_set(children[0])
             self.coordinate_list.focus(children[0])
             self.show_selected_point()
+
+    def map_in_google(self) -> None:
+        """Open a directions view through representative GPX points."""
+        if self.document is None:
+            return
+        try:
+            used_count, total_count = open_google_maps(self.document.coordinates)
+        except (ValueError, RuntimeError) as error:
+            messagebox.showerror("Could not open Google Maps", str(error), parent=self.root)
+            return
+
+        explanation = (
+            "Google Maps calculates a road route through the selected points; it does not draw "
+            "the original GPX line exactly. Use OpenStreetMap for the exact recorded track."
+        )
+        if used_count < total_count:
+            explanation += (
+                f" Google Maps allows up to 9 intermediate stops, so this link uses "
+                f"{used_count} representative points out of {total_count}."
+            )
+        messagebox.showinfo("Google Maps", explanation, parent=self.root)
+
+    def map_in_openstreetmap(self) -> None:
+        """Open a map showing every GPX point over OpenStreetMap tiles."""
+        if self.document is None:
+            return
+        try:
+            open_openstreetmap(self.document.coordinates)
+        except (OSError, RuntimeError, ValueError) as error:
+            messagebox.showerror(
+                "Could not open OpenStreetMap", str(error), parent=self.root
+            )
 
     @staticmethod
     def _field_value(fields: tuple[tuple[str, str], ...], suffix: str) -> str:
